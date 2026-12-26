@@ -33,8 +33,8 @@ def load_config(overrides=None):
         "SESSION_COOKIE_SAMESITE": "Lax",
         "SESSION_COOKIE_SECURE": env.get("COOKIE_SECURE", "1") == "1",
         # Creates this login at startup if it does not exist yet
-        "ADMIN_USERNAME": env.get("ADMIN_USERNAME", ""),
-        "ADMIN_PASSWORD": env.get("ADMIN_PASSWORD", ""),
+        "ADMIN_USERNAME": env.get("ADMIN_USERNAME", "").strip(),
+        "ADMIN_PASSWORD": env.get("ADMIN_PASSWORD", "").strip(),
         # Email alerts over HTTPS, for hosts that block mail ports
         "RESEND_API_KEY": env.get("RESEND_API_KEY", ""),
         # Email alerts over SMTP

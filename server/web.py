@@ -355,7 +355,7 @@ def export():
 
 ERRORS = {
     400: ("That form has expired", "Go back, reload the page and try again."),
-    403: ("You can't open this page", "Demo visitors can look around but not change anything."),
+    403: ("You can't open this page", "Your account can look around but not change anything."),
     404: ("Page not found", "The address may be wrong, or the incident may have been removed."),
     429: ("Too many attempts", "Wait a few minutes and try again."),
     500: ("Something went wrong", "The problem has been logged. Try again in a moment."),

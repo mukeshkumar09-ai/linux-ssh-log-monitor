@@ -45,7 +45,7 @@
       <tbody id="incidents"></tbody>
     </table>
   </div>
-  <p id="empty" class="muted" hidden>No incidents match.</p>
+  <p id="empty" class="muted" hidden>No attacks to show. {% if current_user.is_admin %}Add a server in <a href="{{ url_for('web.settings') }}">Settings</a> to start watching it.{% endif %}</p>
 </section>
 
 <div class="two">

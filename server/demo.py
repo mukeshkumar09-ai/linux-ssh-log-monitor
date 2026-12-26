@@ -73,6 +73,36 @@ def _forget_old_data(now):
     db.session.commit()
 
 
+def remove_all():
+    """Clear everything the demo made. Real servers and attacks are kept."""
+    made_up = db.or_(
+        *[Event.ip.like(f"{net}.%") for net in ("192.0.2", "198.51.100", "203.0.113")]
+    )
+    demo_servers = set(
+        db.session.scalars(db.select(Event.server_id).where(made_up).distinct())
+    )
+    incident_ids = set(
+        db.session.scalars(
+            db.select(Event.incident_id)
+            .where(made_up, Event.incident_id.is_not(None))
+            .distinct()
+        )
+    )
+    db.session.execute(db.delete(Event).where(made_up))
+    db.session.execute(db.delete(Incident).where(Incident.id.in_(incident_ids)))
+    still_used = set(db.session.scalars(db.select(Event.server_id).distinct()))
+    db.session.execute(
+        db.delete(Server).where(
+            Server.id.in_(demo_servers - still_used),
+            Server.name.in_(["web-01", "db-01"]),
+        )
+    )
+    db.session.execute(
+        db.delete(User).where(User.username == "demo", User.role == "viewer")
+    )
+    db.session.commit()
+
+
 def top_up():
     """Fill in the last 24 hours, or just add a fresh attack to recent data."""
     now = utcnow()

@@ -5,9 +5,10 @@ from sqlalchemy import event
 
 import server as server_module
 from server import create_app, notify
+from server import demo as demo_module
 from server.config import database_url
 from server.extensions import db
-from server.models import Event, Incident
+from server.models import Event, Incident, Server, User
 
 
 def incidents():
@@ -275,3 +276,14 @@ def test_demo_needs_few_queries(app, client):
     event.listen(db.engine, "before_cursor_execute", lambda *args: queries.append(1))
     client.post("/demo")
     assert len(queries) < 40
+
+
+def test_leaving_demo_mode_removes_only_made_up_data(app, client, report, alerts):
+    app.config["DEMO_MODE"] = True
+    client.post("/demo")
+    report("root", ip="8.8.8.8", server="web-02")
+    demo_module.remove_all()
+    assert [i.ip for i in incidents()] == ["8.8.8.8"]
+    names = set(db.session.scalars(db.select(User.username)))
+    assert names == {"mukesh"}
+    assert "web-02" in set(db.session.scalars(db.select(Server.name)))

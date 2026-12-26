@@ -22,7 +22,7 @@ def create_app(overrides=None):
     login_manager.init_app(app)
     login_manager.login_view = "web.login"
 
-    from . import api, models, web
+    from . import api, demo, models, web
 
     app.register_blueprint(api.bp)
     app.register_blueprint(web.bp)
@@ -51,6 +51,10 @@ def create_app(overrides=None):
         db.create_all()
         _lock_tables()
         _create_first_admin(app.config)
+        if not app.config["DEMO_MODE"] and db.session.scalar(
+            db.select(models.User).where(models.User.role == "viewer")
+        ):
+            demo.remove_all()
 
     return app
 

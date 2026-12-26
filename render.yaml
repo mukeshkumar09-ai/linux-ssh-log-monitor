@@ -16,7 +16,7 @@ services:
       - key: TRUST_PROXY
         value: "1"
       - key: DEMO_MODE
-        value: "1"
+        value: "0"
       - key: ADMIN_USERNAME
         value: mukesh
       - key: ADMIN_PASSWORD

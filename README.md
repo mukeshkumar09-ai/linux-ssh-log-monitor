@@ -1,6 +1,6 @@
 # SSH Sentinel
 
-**Live demo: https://ssh-sentinel.onrender.com** (the first visit can take a minute while it wakes up)
+**Live site: https://ssh-sentinel.onrender.com** (the first visit can take a minute while it wakes up)
 
 [![CI](https://github.com/mukeshkumar09-ai/linux-ssh-log-monitor/actions/workflows/ci.yml/badge.svg)](https://github.com/mukeshkumar09-ai/linux-ssh-log-monitor/actions/workflows/ci.yml)
 
@@ -19,7 +19,7 @@ emails you the attacker's address, the usernames tried and the reasons.
 - **Many servers.** The same attacker on several servers is one incident with a higher score.
 - **Live dashboard.** Search, filters, attack timeline, blocklist, trusted addresses and CSV export.
 - **Reliable agent.** Standard library only. It survives log rotation and keeps events while the network is down.
-- **Live demo.** Visitors can look around and simulate an attack without an account.
+- **Optional demo mode.** Set `DEMO_MODE=1` on a separate copy to let visitors look around and simulate an attack.
 
 ## How it works
 
@@ -92,12 +92,12 @@ the journal, install `rsyslog` first.
 
 **On Render, for free:** [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/mukeshkumar09-ai/linux-ssh-log-monitor)
 
-`render.yaml` sets up the website and backend, with the read-only demo on. Render asks for:
+`render.yaml` sets up the website and backend. Render asks for:
 
 | Setting | Value |
 | --- | --- |
 | `ADMIN_PASSWORD` | Your login password, at least 12 characters |
-| `DATABASE_URL` | A PostgreSQL address, for example from Supabase (use the **Session pooler** address) or Neon. Leave it empty to use a temporary database that resets on restart, which is fine for the demo. |
+| `DATABASE_URL` | A PostgreSQL address, for example from Supabase (use the **Session pooler** address) or Neon. Leave it empty only to try things out: that database resets on every restart. |
 | `DATABASE_PASSWORD` | Only if the address contains `[YOUR-DATABASE-PASSWORD]`, as Supabase shows it |
 | `RESEND_API_KEY`, `ALERT_TO` | For email alerts. Without your own domain, Resend only delivers to the address you signed up with. |
 
