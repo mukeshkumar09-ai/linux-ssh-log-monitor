@@ -1,0 +1,68 @@
+[
+  {
+    "source": "/login",
+    "target": "https://YOUR-BACKEND-HOST/login",
+    "status": "200",
+    "condition": null
+  },
+  {
+    "source": "/logout",
+    "target": "https://YOUR-BACKEND-HOST/logout",
+    "status": "200",
+    "condition": null
+  },
+  {
+    "source": "/demo",
+    "target": "https://YOUR-BACKEND-HOST/demo",
+    "status": "200",
+    "condition": null
+  },
+  {
+    "source": "/dashboard",
+    "target": "https://YOUR-BACKEND-HOST/dashboard",
+    "status": "200",
+    "condition": null
+  },
+  {
+    "source": "/data",
+    "target": "https://YOUR-BACKEND-HOST/data",
+    "status": "200",
+    "condition": null
+  },
+  {
+    "source": "/export.csv",
+    "target": "https://YOUR-BACKEND-HOST/export.csv",
+    "status": "200",
+    "condition": null
+  },
+  {
+    "source": "/settings",
+    "target": "https://YOUR-BACKEND-HOST/settings",
+    "status": "200",
+    "condition": null
+  },
+  {
+    "source": "/settings/<*>",
+    "target": "https://YOUR-BACKEND-HOST/settings/<*>",
+    "status": "200",
+    "condition": null
+  },
+  {
+    "source": "/incidents/<*>",
+    "target": "https://YOUR-BACKEND-HOST/incidents/<*>",
+    "status": "200",
+    "condition": null
+  },
+  {
+    "source": "/static/<*>",
+    "target": "https://YOUR-BACKEND-HOST/static/<*>",
+    "status": "200",
+    "condition": null
+  },
+  {
+    "source": "/api/<*>",
+    "target": "https://YOUR-BACKEND-HOST/api/<*>",
+    "status": "200",
+    "condition": null
+  }
+]

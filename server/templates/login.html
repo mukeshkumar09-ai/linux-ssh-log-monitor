@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Log in - SSH Sentinel{% endblock %}
+{% block content %}
+<section class="panel login">
+  <h1>Log in</h1>
+  <p class="muted">See who is trying to break into your servers.</p>
+  {% for message in get_flashed_messages() %}<p class="error" role="alert">{{ message }}</p>{% endfor %}
+  <form method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label for="username">Username</label>
+    <input id="username" name="username" autocomplete="username" autocapitalize="none" required autofocus>
+    <label for="password">Password</label>
+    <input id="password" name="password" type="password" autocomplete="current-password" required>
+    <label class="check"><input type="checkbox" id="show"> Show password</label>
+    <button>Log in</button>
+  </form>
+  {% if config.DEMO_MODE %}
+  <form method="post" action="{{ url_for('web.start_demo') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button class="quiet">Try the demo, no account needed</button>
+  </form>
+  {% endif %}
+</section>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='login.js') }}"></script>{% endblock %}

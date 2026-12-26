@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="heading">
+  <h1>SSH attacks</h1>
+  <p id="updated" class="muted" role="status">Loading</p>
+</div>
+
+<section class="stats" aria-label="Summary">
+  <div><strong id="high">0</strong><span>Open high-risk incidents</span></div>
+  <div><strong id="failed">0</strong><span>Failed logins in 24 hours</span></div>
+  <div><strong id="attackers">0</strong><span>Addresses in 24 hours</span></div>
+</section>
+
+<section class="panel">
+  <h2>Failed logins by hour</h2>
+  <div id="chart" class="chart" role="img" aria-label="Failed logins for each of the last 24 hours"></div>
+  <div class="axis muted"><span>24 hours ago</span><span>Now</span></div>
+</section>
+
+<section class="panel">
+  <div class="heading">
+    <h2>Incidents</h2>
+    <form id="filters" class="filters">
+      <input name="q" type="search" placeholder="IP or username" aria-label="Search by IP or username">
+      <select name="level" aria-label="Risk level">
+        <option value="">All levels</option><option>CRITICAL</option><option>HIGH</option><option>MEDIUM</option><option>LOW</option>
+      </select>
+      <select name="status" aria-label="Status">
+        <option value="">Any status</option><option value="open">Open</option><option value="resolved">Resolved</option>
+      </select>
+      <a id="export" class="button quiet" href="{{ url_for('web.export') }}">Export CSV</a>
+    </form>
+  </div>
+  <div class="scroll">
+    <table>
+      <thead><tr><th>Risk</th><th>IP address</th><th>Usernames tried</th><th class="num">Failed</th><th>Last seen</th><th>Status</th></tr></thead>
+      <tbody id="incidents"></tbody>
+    </table>
+  </div>
+  <p id="empty" class="muted" hidden>No incidents match.</p>
+</section>
+
+<div class="two">
+  <section class="panel">
+    <h2>Most targeted usernames</h2>
+    <table>
+      <thead><tr><th>Username</th><th class="num">Failed</th><th class="num">Addresses</th></tr></thead>
+      <tbody id="accounts"></tbody>
+    </table>
+  </section>
+  <section class="panel">
+    <h2>Servers</h2>
+    <table>
+      <thead><tr><th>Name</th><th>Agent</th><th>Last report</th></tr></thead>
+      <tbody id="servers"></tbody>
+    </table>
+  </section>
+</div>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='dashboard.js') }}"></script>{% endblock %}

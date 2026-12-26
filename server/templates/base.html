@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}SSH Sentinel{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <header>
+    <a class="brand" href="{{ url_for('web.index') }}">SSH Sentinel</a>
+    {% if current_user.is_authenticated %}
+    <nav>
+    {% if current_user.is_admin %}<a href="{{ url_for('web.settings') }}">Settings</a>{% endif %}
+    <form method="post" action="{{ url_for('web.logout') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="quiet">Log out</button>
+    </form>
+    </nav>
+    {% endif %}
+  </header>
+  {% if config.DEMO_MODE %}<p class="notice">Demo with made-up data. Nothing here is a real attack.</p>{% endif %}
+  <main>{% block content %}{% endblock %}</main>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

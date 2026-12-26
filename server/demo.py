@@ -1,0 +1,74 @@
+"""Made-up attacks for the public demo. Addresses are reserved for documentation."""
+
+import random
+import secrets
+import uuid
+from datetime import timedelta
+
+from werkzeug.security import generate_password_hash
+
+from .api import issue_key
+from .extensions import db
+from .models import Event, Server, User, utcnow
+from .service import record_events
+
+NAMES = ["root", "admin", "test", "ubuntu", "oracle", "postgres"]
+
+
+def viewer():
+    user = db.session.scalar(db.select(User).where(User.username == "demo"))
+    if user is None:
+        # Nobody knows this password: the demo button is the only way in.
+        password = generate_password_hash(secrets.token_urlsafe(32))
+        user = User(username="demo", password_hash=password, role="viewer")
+        db.session.add(user)
+        db.session.commit()
+    return user
+
+
+def _event(kind, ip, username, when):
+    return {
+        "event_id": str(uuid.uuid4()),
+        "kind": kind,
+        "ip": ip,
+        "username": username,
+        "invalid_user": username not in ("root", "deploy", "ubuntu"),
+        "time": when,
+    }
+
+
+def top_up():
+    """Fill in the last 24 hours, or just add a fresh attack to recent data."""
+    now = utcnow()
+    latest = db.session.scalar(db.select(db.func.max(Event.time)))
+    if latest and now - latest < timedelta(minutes=15):
+        return
+    servers = []
+    for name in ("web-01", "db-01"):
+        server = db.session.scalar(db.select(Server).where(Server.name == name))
+        if server is None:
+            issue_key(name)
+            server = db.session.scalar(db.select(Server).where(Server.name == name))
+        servers.append(server)
+
+    missing = 24 if latest is None else int((now - latest) / timedelta(hours=1))
+    for hour in range(min(missing, 23), 0, -1):
+        ip = f"198.51.100.{random.randint(2, 250)}"
+        start = now - timedelta(hours=hour)
+        events = [
+            _event("failed", ip, random.choice(NAMES), start + timedelta(seconds=9 * i))
+            for i in range(random.choice([1, 1, 2, 3, 6, 9]))
+        ]
+        record_events(random.choice(servers), events, alert=False)
+
+    guesses = [
+        _event("failed", "203.0.113.50", name, now - timedelta(minutes=6, seconds=-9 * i))
+        for i, name in enumerate(NAMES)
+    ]
+    break_in = [
+        _event("failed", "192.0.2.99", "deploy", now - timedelta(minutes=2, seconds=-8 * i))
+        for i in range(6)
+    ]
+    break_in.append(_event("accepted", "192.0.2.99", "deploy", now - timedelta(minutes=1)))
+    record_events(servers[1], guesses, alert=False)
+    record_events(servers[0], break_in, alert=False)

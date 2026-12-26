@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block title %}{{ incident.ip }} - SSH Sentinel{% endblock %}
+{% macro action(name, label, style="") %}
+<form method="post" action="{{ url_for('web.act', incident_id=incident.id, action=name) }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <button class="{{ style }}">{{ label }}</button>
+</form>
+{% endmacro %}
+{% block content %}
+<p><a href="{{ url_for('web.index') }}">All incidents</a></p>
+<div class="heading">
+  <h1>{{ incident.ip }} <span class="badge {{ incident.level }}">{{ incident.level }} {{ incident.score }}/100</span></h1>
+  {% if current_user.is_admin %}<div class="actions">
+    {% if incident.status == "open" %}{{ action("resolve", "Mark resolved") }}{% else %}{{ action("reopen", "Reopen", "quiet") }}{% endif %}
+    {% if rule %}{{ action("clear", "Remove from " + rule + "list", "quiet") }}
+    {% else %}{{ action("block", "Add to blocklist", "danger") }}{{ action("allow", "Trust this address", "quiet") }}{% endif %}
+  </div>{% endif %}
+</div>
+
+<div class="two">
+  <section class="panel">
+    <h2>Why it was flagged</h2>
+    <ul>{% for reason in details.reasons %}<li>{{ reason }}</li>{% endfor %}</ul>
+  </section>
+  <section class="panel">
+    <h2>Details</h2>
+    <dl>
+      <dt>Usernames</dt><dd>{{ details.usernames | join(", ") }}</dd>
+      <dt>Location</dt><dd>{{ incident.location or "Unknown" }}</dd>
+      <dt>Failed logins</dt><dd>{{ incident.failures }}</dd>
+      <dt>Servers</dt><dd>{{ details.servers | join(", ") }}</dd>
+      <dt>First seen</dt><dd>{{ incident.first_seen.strftime("%d %b %Y, %H:%M:%S") }} UTC</dd>
+      <dt>Last seen</dt><dd>{{ incident.last_seen.strftime("%d %b %Y, %H:%M:%S") }} UTC</dd>
+      <dt>Status</dt><dd>{{ incident.status | capitalize }}{% if rule %}, on the {{ rule }}list{% endif %}</dd>
+    </dl>
+  </section>
+</div>
+
+<section class="panel">
+  <h2>Timeline</h2>
+  <div class="scroll">
+    <table>
+      <thead><tr><th>Time (UTC)</th><th>Result</th><th>Username</th><th>Server</th></tr></thead>
+      <tbody>
+      {% for event in events %}
+        <tr>
+          <td>{{ event.time.strftime("%d %b, %H:%M:%S") }}</td>
+          <td>{% if event.kind == "accepted" %}<strong class="alarm">Logged in</strong>{% else %}Failed{% endif %}</td>
+          <td>{{ event.username }}{% if event.invalid_user %} <span class="muted">(no such user)</span>{% endif %}</td>
+          <td>{{ event.server.name }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}
