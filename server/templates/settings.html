@@ -19,6 +19,11 @@ sudo nano /etc/sentinel-agent.env</pre>
 SENTINEL_KEY=the key above</pre>
   <p>Then start the agent:</p>
   <pre class="email">sudo systemctl enable --now sentinel-agent</pre>
+  <p>Optional: to also block attackers from SSH on this server, run these as well:</p>
+  <pre class="email">sudo install -m 755 agent/sentinel_blocker.py /opt/sentinel/
+sudo install -m 644 agent/sentinel-blocker.service /etc/systemd/system/
+sudo systemctl enable --now sentinel-blocker</pre>
+  <p class="muted">Before turning blocking on, add your own address to SENTINEL_NEVER_BLOCK in the same settings file.</p>
   <p class="muted">Any earlier key for {{ new_name }} has stopped working.</p>
 </section>
 {% endif %}

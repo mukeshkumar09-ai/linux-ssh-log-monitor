@@ -9,7 +9,7 @@ from datetime import datetime, timedelta, timezone
 from flask import Blueprint, Response, abort, jsonify, request
 
 from .extensions import db
-from .models import IpRule, Server, utcnow
+from .models import Server, active_rules, utcnow
 from .service import record_events
 
 bp = Blueprint("api", __name__, url_prefix="/api/v1")
@@ -87,10 +87,8 @@ def ingest():
 @bp.get("/blocklist")
 def blocklist():
     require_server()
-    rules = db.session.scalars(
-        db.select(IpRule.ip).where(IpRule.action == "block").order_by(IpRule.ip)
-    )
-    return Response("".join(f"{ip}\n" for ip in rules), mimetype="text/plain")
+    lines = "".join(f"{rule.ip}\n" for rule in active_rules("block"))
+    return Response(lines, mimetype="text/plain")
 
 
 @bp.get("/health")

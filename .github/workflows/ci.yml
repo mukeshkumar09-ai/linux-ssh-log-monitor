@@ -24,6 +24,7 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install -r requirements.txt pytest
+      - run: sudo apt-get install -y -q nftables
       - run: python -m pytest
       - name: Same tests on PostgreSQL
         run: python -m pytest

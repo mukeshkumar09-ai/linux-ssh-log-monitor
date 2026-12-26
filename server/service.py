@@ -9,7 +9,7 @@ from flask import current_app
 from . import notify
 from .extensions import db
 from .geo import locate
-from .models import Event, Incident, IpRule, utcnow
+from .models import Event, Incident, IpRule, active_rules, utcnow
 from .risk import HIGH_FAILURES, LEVELS, WINDOW_MINUTES, Activity, assess
 
 QUIET_PERIOD = timedelta(hours=1)
@@ -27,7 +27,7 @@ def record_events(server, events, alert=True):
     """
     if not events:
         with _lock:
-            server.last_seen = utcnow()
+            _mark_seen(server)
             db.session.commit()
         return 0
 
@@ -39,9 +39,7 @@ def record_events(server, events, alert=True):
                 )
             )
         )
-        allowed = set(
-            db.session.scalars(db.select(IpRule.ip).where(IpRule.action == "allow"))
-        )
+        allowed = {rule.ip for rule in active_rules("allow")}
         ips = {e["ip"] for e in events}
         start = min(e["time"] for e in events)
         failures, incidents = defaultdict(list), defaultdict(list)
@@ -77,15 +75,60 @@ def record_events(server, events, alert=True):
                 )
                 if incident and incident not in touched:
                     touched.append(incident)
-        server.last_seen = utcnow()
+        _mark_seen(server)
         db.session.flush()
         claimed = [i for i in touched if _claim_alert(i)]
+        _block(claimed)
         alerts = [alert_details(i) for i in claimed] if alert else []
         db.session.commit()
 
     for details in alerts:
         notify.send(current_app._get_current_object(), details)
     return stored
+
+
+def _mark_seen(server):
+    server.last_seen = utcnow()
+    if server.silent_since:
+        server.silent_since = None
+        notify.send_text(
+            current_app._get_current_object(),
+            f"{server.name} is reporting again",
+            f"{server.name} is back. It sends anything it recorded while offline.",
+        )
+
+
+def _block(incidents):
+    """Put new high-risk attackers on the blocklist for a limited time."""
+    hours = current_app.config["AUTO_BLOCK_HOURS"]
+    if not (hours and incidents):
+        return
+    first = {i.ip: i.first_seen for i in incidents}
+    # An address that logged in normally before the attack may be a colleague
+    # who forgot a password, so a person decides about those.
+    known = {
+        ip
+        for ip, time in db.session.execute(
+            db.select(Event.ip, Event.time).where(
+                Event.ip.in_(first),
+                Event.kind == "accepted",
+                Event.time > min(first.values()) - timedelta(days=90),
+            )
+        )
+        if time < first[ip]
+    }
+    rules = {
+        r.ip: r
+        for r in db.session.scalars(db.select(IpRule).where(IpRule.ip.in_(first)))
+    }
+    expires = utcnow() + timedelta(hours=hours)
+    for ip in first.keys() - known:
+        rule = rules.get(ip)
+        if rule is None:
+            db.session.add(IpRule(ip=ip, action="block", expires=expires))
+        elif rule.expires:  # leave permanent choices by an admin alone
+            rule.action, rule.expires = "block", expires
+    db.session.flush()
 
 
 def _update_incident(event, failures, incidents):
@@ -165,7 +208,10 @@ def alert_details(incident):
     events = db.session.scalars(
         db.select(Event).where(Event.incident_id == incident.id).order_by(Event.time)
     ).all()
+    rule = next((r for r in active_rules("block") if r.ip == incident.ip), None)
     return {
+        "blocked": rule is not None,
+        "blocked_until": rule.expires if rule else None,
         "id": incident.id,
         "ip": incident.ip,
         "location": incident.location or "Unknown",

@@ -32,6 +32,7 @@ class Server(db.Model):
     name = db.Column(db.String(80), unique=True, nullable=False)
     key_hash = db.Column(db.String(64), unique=True, nullable=False)
     last_seen = db.Column(db.DateTime)
+    silent_since = db.Column(db.DateTime)  # set once its silence was reported
 
 
 class Incident(db.Model):
@@ -84,3 +85,28 @@ class IpRule(db.Model):
     ip = db.Column(db.String(45), unique=True, nullable=False)
     action = db.Column(db.String(10), nullable=False)  # allow or block
     created = db.Column(db.DateTime, default=utcnow, nullable=False)
+    expires = db.Column(db.DateTime)  # empty means until an admin removes it
+
+
+def active_rules(action=None):
+    """Rules that still apply."""
+    query = db.select(IpRule).where(
+        IpRule.expires.is_(None) | (IpRule.expires > utcnow())
+    )
+    if action:
+        query = query.where(IpRule.action == action)
+    return db.session.scalars(query.order_by(IpRule.ip)).all()
+
+
+def add_missing_columns():
+    """Bring tables made by an earlier version up to date."""
+    inspector = db.inspect(db.engine)
+    for table in db.metadata.sorted_tables:
+        existing = {column["name"] for column in inspector.get_columns(table.name)}
+        for column in table.columns:
+            if column.name not in existing:
+                kind = column.type.compile(db.engine.dialect)
+                db.session.execute(
+                    db.text(f'ALTER TABLE "{table.name}" ADD COLUMN {column.name} {kind}')
+                )
+    db.session.commit()

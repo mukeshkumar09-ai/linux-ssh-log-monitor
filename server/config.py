@@ -45,6 +45,8 @@ def load_config(overrides=None):
         "SMTP_TLS": env.get("SMTP_TLS", "1") == "1",
         "ALERT_FROM": env.get("ALERT_FROM") or env.get("SMTP_USER", ""),
         "ALERT_TO": env.get("ALERT_TO", ""),
+        # Attackers at HIGH or above join the blocklist for this long. 0 turns it off.
+        "AUTO_BLOCK_HOURS": int(env.get("AUTO_BLOCK_HOURS") or "24"),
         # Slack-compatible webhook, optional
         "WEBHOOK_URL": env.get("WEBHOOK_URL", ""),
         # MaxMind GeoLite2 City database file, optional

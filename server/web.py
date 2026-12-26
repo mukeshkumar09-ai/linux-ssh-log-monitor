@@ -18,7 +18,7 @@ from werkzeug.security import check_password_hash, generate_password_hash
 from . import demo, notify
 from .api import issue_key
 from .extensions import db
-from .models import Event, Incident, IpRule, Server, User, utcnow
+from .models import Event, Incident, IpRule, Server, User, active_rules, utcnow
 from .service import alert_details
 
 bp = Blueprint("web", __name__)
@@ -229,7 +229,7 @@ def data():
             .distinct()
         ):
             names[incident_id].add(username)
-    rules = dict(db.session.execute(db.select(IpRule.ip, IpRule.action)).all())
+    rules = {rule.ip: rule.action for rule in active_rules()}
 
     def count(*conditions):
         return db.session.scalar(
@@ -285,7 +285,7 @@ def incident(incident_id):
         .order_by(Event.time.desc(), Event.id.desc())
         .limit(200)
     ).all()
-    rule = db.session.scalar(db.select(IpRule).where(IpRule.ip == item.ip))
+    rule = next((r for r in active_rules() if r.ip == item.ip), None)
     details = alert_details(item)
     email = None
     if item.level in ("HIGH", "CRITICAL"):
@@ -297,6 +297,7 @@ def incident(incident_id):
         email=email,
         events=events,
         rule=rule.action if rule else None,
+        rule_expires=rule.expires if rule else None,
     )
 
 
@@ -312,7 +313,7 @@ def act(incident_id, action):
             if rule:
                 db.session.delete(rule)
         elif rule:
-            rule.action = action
+            rule.action, rule.expires = action, None
         else:
             db.session.add(IpRule(ip=item.ip, action=action))
     else:

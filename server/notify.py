@@ -18,6 +18,22 @@ def send(app, alert):
     return thread
 
 
+def send_text(app, subject, text):
+    """Send a plain message to every channel, also in the background."""
+    config = dict(app.config)
+
+    def run():
+        try:
+            if email_ready(config):
+                _mail(config, subject, text)
+            if config["WEBHOOK_URL"]:
+                _post(config["WEBHOOK_URL"], {"text": f"{subject}\n{text}"})
+        except Exception:
+            log.exception("Sending %r failed", subject)
+
+    threading.Thread(target=run, daemon=True).start()
+
+
 def deliver(config, alert):
     for channel in (send_email, send_webhook):
         try:
@@ -49,11 +65,19 @@ def format_text(config, alert):
         ]
     lines += [
         "- Check that this is not you or a colleague before blocking the address.",
-        f"- To block it on the server: sudo ufw insert 1 deny from {alert['ip']}",
+        _block_advice(alert),
         "",
         f"Full details: {config['PUBLIC_URL']}/incidents/{alert['id']}",
     ]
     return "\n".join(lines)
+
+
+def _block_advice(alert):
+    if alert["blocked"]:
+        until = alert["blocked_until"]
+        end = f"until {until:%d %b %Y %H:%M} UTC" if until else "until you remove it"
+        return f"- It is on the blocklist {end}. Servers with the blocker drop it."
+    return f"- To block it on the server: sudo ufw insert 1 deny from {alert['ip']}"
 
 
 def email_ready(config):

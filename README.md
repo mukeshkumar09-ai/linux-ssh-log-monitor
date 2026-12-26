@@ -16,9 +16,11 @@ emails you the attacker's address, the usernames tried and the reasons.
 - **Risk scoring.** Each address gets a score from 0 to 100 with the reasons in plain words.
 - **One alert per attack.** Email, and optionally Slack. A second one is sent only if the attack becomes critical.
 - **Break-in detection.** A login that works after repeated failures is always critical.
+- **Automatic blocking.** An attacker caught on one server is blocked from SSH on every server that runs the blocker.
+- **Silent server alert.** You get an email if a server stops reporting, in case someone stopped the agent.
 - **Many servers.** The same attacker on several servers is one incident with a higher score.
 - **Live dashboard.** Search, filters, attack timeline, blocklist, trusted addresses and CSV export.
-- **Reliable agent.** Standard library only. It survives log rotation and keeps events while the network is down.
+- **Reliable agent.** Standard library only. It understands servers with password logins and key-only servers. It survives log rotation and keeps events while the network is down.
 - **Optional demo mode.** Set `DEMO_MODE=1` on a separate copy to let visitors look around and simulate an attack.
 
 ## How it works
@@ -33,6 +35,7 @@ flowchart LR
     R --> D[(PostgreSQL)]
     R --> E[Email and Slack]
     D --> W[Dashboard]
+    D -->|Blocklist| B[Blocker on each server]
 ```
 
 ## Risk score
@@ -85,6 +88,26 @@ sudo nano /etc/sentinel-agent.env    # SENTINEL_URL and SENTINEL_KEY
 sudo systemctl enable --now sentinel-agent
 ```
 
+### Turn on blocking (optional)
+
+Attackers at HIGH or above join the blocklist for 24 hours. Servers only act on it if you
+also run the blocker, which needs `nft`, as found on current Ubuntu and Debian.
+
+```bash
+sudo install -m 755 agent/sentinel_blocker.py /opt/sentinel/
+sudo install -m 644 agent/sentinel-blocker.service /etc/systemd/system/
+sudo nano /etc/sentinel-agent.env    # add SENTINEL_NEVER_BLOCK=your.own.address
+sudo systemctl enable --now sentinel-blocker
+```
+
+It is built so that a mistake cannot lock you out for long:
+
+- It only blocks the SSH port, in a firewall table of its own.
+- Each block lasts 10 minutes and is renewed while the address stays on the list. If the
+  website or the blocker stops, the blocks end by themselves.
+- Addresses that logged in normally before an attack are never blocked automatically.
+- To undo everything at once: `sudo systemctl disable --now sentinel-blocker`
+
 The agent reads `/var/log/auth.log`, as on Ubuntu and Debian. If your server logs only to
 the journal, install `rsyslog` first.
 
@@ -123,7 +146,8 @@ GitHub Actions runs them on SQLite and PostgreSQL, and builds the Docker image.
 
 ## Limits
 
-- It reports attacks but does not block them. The blocklist is for your firewall to use.
+- The website runs as one process and checks for silent servers itself, so it cannot warn you while it is down.
+- If SSH does not use port 22, set `SSH_PORT` for the blocker.
 - An IP address shows where a connection came from, not who the person is.
 - Locations are approximate and need a free
   [GeoLite2 City](https://dev.maxmind.com/geoip/geolite2-free-geolocation-data) file, set with `GEOIP_DB`.
