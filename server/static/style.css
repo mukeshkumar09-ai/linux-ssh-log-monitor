@@ -74,3 +74,4 @@ ul { margin: 0; padding-left: 20px; }
   .stats span { font-size: 14px; }
   #incidents td { min-width: 90px; }
 }
+table + .stack { margin-top: 20px; }
