@@ -22,12 +22,14 @@ def create_app(overrides=None):
     login_manager.init_app(app)
     login_manager.login_view = "web.login"
 
-    from . import api, demo, models, web
+    from . import api, demo, models, monitor, web
 
     app.register_blueprint(api.bp)
     app.register_blueprint(web.bp)
     csrf.exempt(api.bp)
     register_commands(app)
+    if not app.testing:
+        monitor.start_with_first_request(app)
     for code in web.ERRORS:
         app.register_error_handler(code, web.error_page)
 
@@ -49,6 +51,7 @@ def create_app(overrides=None):
 
     with app.app_context():
         db.create_all()
+        models.add_missing_columns()
         _lock_tables()
         _create_first_admin(app.config)
         if not app.config["DEMO_MODE"] and db.session.scalar(

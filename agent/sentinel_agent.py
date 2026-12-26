@@ -14,55 +14,101 @@ import time
 import urllib.error
 import urllib.request
 import uuid
-from collections import deque
+from collections import OrderedDict, deque
 from datetime import datetime, timezone
 
+SSHD = r"sshd(?:-session)?\[(?P<pid>\d+)\]: "
 # The username is whatever the attacker typed and may contain spaces or even
 # " from ", so the address is read from the fixed text at the end of the line.
+FROM = r"(?P<username>.*) from (?P<ip>[0-9a-fA-F:.]+) port \d+"
 LOGIN = re.compile(
-    r"sshd(?:-session)?\[\d+\]: "
-    r"(?P<result>Failed|Accepted) (?P<method>\S+) for "
-    r"(?P<invalid>invalid user )?(?P<username>.*) "
-    r"from (?P<ip>[0-9a-fA-F:.]+) port \d+ ssh2(?:: .*)?$"
+    SSHD + r"(?P<result>Failed|Accepted) (?P<method>\S+) for "
+    r"(?P<invalid>invalid user )?" + FROM + r" ssh2(?:: .*)?$"
+)
+# Servers that only accept keys never log "Failed password". They log these.
+INVALID_USER = re.compile(SSHD + r"(?P<invalid>Invalid user) " + FROM + r"$")
+GAVE_UP = re.compile(
+    SSHD + r"(?:Connection closed by|Connection reset by|Disconnected from) "
+    r"(?P<invalid>)authenticating user (?P<username>.*) "
+    r"(?P<ip>[0-9a-fA-F:.]+) port \d+ \[preauth\]$"
 )
 REPEATED = re.compile(
-    r"sshd(?:-session)?\[\d+\]: message repeated (?P<count>\d+) times: \[ (?P<text>.*)\]$"
+    r"(?P<start>sshd(?:-session)?\[\d+\]: )"
+    r"message repeated (?P<count>\d+) times: \[ (?P<text>.*)\]$"
 )
+MAX_CONNECTIONS = 5000
 MAX_QUEUE = 10_000
 BATCH = 200
 HEARTBEAT_SECONDS = 60
 
 
-def parse_line(line):
-    """Return the login attempts in one log line. Most lines have none."""
-    line = line.rstrip("\r\n")
-    count = 1
-    repeated = REPEATED.search(line)
-    if repeated:
-        count = min(int(repeated["count"]), 100)
-        line = "sshd[0]: " + repeated["text"]
-    match = LOGIN.search(line)
-    if not match:
+class LogParser:
+    """Turns log lines into login attempts.
+
+    One failed connection can produce several lines, such as "Invalid user" and
+    then "Failed password". Each connection has its own process number, which is
+    used to count every attempt once.
+    """
+
+    def __init__(self):
+        self.seen = OrderedDict()  # process number -> how it was last counted
+
+    def parse(self, line):
+        """Return the login attempts in one line. Most lines have none."""
+        line = line.rstrip("\r\n")
+        count = 1
+        repeated = REPEATED.search(line)
+        if repeated:
+            count = min(int(repeated["count"]), 100)
+            line = repeated["start"] + repeated["text"]
+
+        match = LOGIN.search(line)
+        if match:
+            before = self.seen.get(match["pid"])
+            if match["result"] == "Accepted":
+                self.seen.pop(match["pid"], None)
+                return self._events(match, "accepted", 1)
+            # A client offers several keys before one works, so that is normal.
+            if match["method"] not in ("password", "keyboard-interactive/pam"):
+                return []
+            self._remember(match["pid"], "password")
+            if before == "invalid user":
+                count -= 1  # the "Invalid user" line already counted this one
+            return self._events(match, "failed", count)
+
+        match = INVALID_USER.search(line)
+        if match:
+            self._remember(match["pid"], "invalid user")
+            return self._events(match, "failed", count)
+
+        match = GAVE_UP.search(line)
+        if match and self.seen.pop(match["pid"], None) is None:
+            return self._events(match, "failed", 1)
         return []
-    try:
-        ip = str(ipaddress.ip_address(match["ip"]))
-    except ValueError:
-        return []
-    failed = match["result"] == "Failed"
-    # SSH clients offer several keys before one works, so a failed key is normal.
-    if failed and match["method"] not in ("password", "keyboard-interactive/pam"):
-        return []
-    return [
-        {
-            "event_id": str(uuid.uuid4()),
-            "kind": "failed" if failed else "accepted",
-            "ip": ip,
-            "username": match["username"],
-            "invalid_user": bool(match["invalid"]),
-            "time": datetime.now(timezone.utc).isoformat(),
-        }
-        for _ in range(count)
-    ]
+
+    def _remember(self, pid, how):
+        self.seen[pid] = how
+        self.seen.move_to_end(pid)
+        if len(self.seen) > MAX_CONNECTIONS:
+            self.seen.popitem(last=False)
+
+    @staticmethod
+    def _events(match, kind, count):
+        try:
+            ip = str(ipaddress.ip_address(match["ip"]))
+        except ValueError:
+            return []
+        return [
+            {
+                "event_id": str(uuid.uuid4()),
+                "kind": kind,
+                "ip": ip,
+                "username": match["username"],
+                "invalid_user": bool(match["invalid"]),
+                "time": datetime.now(timezone.utc).isoformat(),
+            }
+            for _ in range(count)
+        ]
 
 
 class LogFollower:
@@ -160,11 +206,12 @@ def main():
         parser.error("set SENTINEL_URL and SENTINEL_KEY")
 
     follower = LogFollower(args.log)
+    log_parser = LogParser()
     sender = Sender(args.url, key)
     print(f"Watching {args.log}", flush=True)
     while True:
         for line in follower.lines():
-            for event in parse_line(line):
+            for event in log_parser.parse(line):
                 print(f"{event['kind']:8} {event['username']!r} from {event['ip']}", flush=True)
                 sender.queue.append(event)
         sender.flush()

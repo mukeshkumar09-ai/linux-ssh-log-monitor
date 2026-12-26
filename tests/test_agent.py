@@ -2,7 +2,12 @@ import os
 
 import pytest
 
-from agent.sentinel_agent import LogFollower, Sender, parse_line
+from agent.sentinel_agent import LogFollower, LogParser, Sender
+
+
+def parse_line(line):
+    return LogParser().parse(line)
+
 
 PREFIX = "Dec 26 21:00:00 web sshd[812]: "
 
@@ -65,3 +70,38 @@ def test_events_are_kept_when_the_server_is_down():
     sender.flush()
     assert len(sender.queue) == 1
     assert sender.delay == 2
+
+
+def count(*lines):
+    parser = LogParser()
+    return [e["username"] for text in lines for e in parser.parse(PREFIX + text)]
+
+
+def test_key_only_server():
+    assert count(
+        "Invalid user oracle from 203.0.113.5 port 22",
+        "Connection closed by invalid user oracle 203.0.113.5 port 22 [preauth]",
+    ) == ["oracle"]
+    assert count(
+        "Received disconnect from 203.0.113.5 port 22:11: Bye Bye [preauth]",
+        "Disconnected from authenticating user root 203.0.113.5 port 22 [preauth]",
+    ) == ["root"]
+
+
+def test_password_attempts_are_counted_once():
+    failed = "Failed password for invalid user bob from 203.0.113.5 port 22 ssh2"
+    closed = "Connection closed by authenticating user root 203.0.113.5 port 22 [preauth]"
+    assert count("Invalid user bob from 203.0.113.5 port 22", failed, failed) == ["bob"] * 2
+    root = "Failed password for root from 203.0.113.5 port 22 ssh2"
+    assert count(root, root, closed) == ["root"] * 2
+    assert count(
+        "Invalid user bob from 203.0.113.5 port 22",
+        f"message repeated 3 times: [ {failed}]",
+    ) == ["bob"] * 3
+
+
+def test_normal_login_is_not_a_failure():
+    assert count(
+        "Accepted publickey for deploy from 203.0.113.5 port 22 ssh2: RSA SHA256:x",
+        "Disconnected from user deploy 203.0.113.5 port 22",
+    ) == ["deploy"]

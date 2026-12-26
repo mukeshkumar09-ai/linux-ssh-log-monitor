@@ -1,4 +1,6 @@
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
+
+import sqlite3
 
 import pytest
 from sqlalchemy import event
@@ -6,9 +8,10 @@ from sqlalchemy import event
 import server as server_module
 from server import create_app, notify
 from server import demo as demo_module
+from server import monitor
 from server.config import database_url
 from server.extensions import db
-from server.models import Event, Incident, Server, User
+from server.models import Event, Incident, IpRule, Server, User, utcnow
 
 
 def incidents():
@@ -152,6 +155,7 @@ def test_email_has_the_attacker_details(app):
             "score": 75, "reasons": ["5 failed logins in 10 minutes"], "failures": 5,
             "usernames": ["admin", "root"], "servers": ["web-01"],
             "first_seen": now, "last_seen": now,
+            "blocked": False, "blocked_until": None,
         },
     )
     for expected in ("203.0.113.5", "admin, root", "web-01", "HIGH", "/incidents/7"):
@@ -287,3 +291,70 @@ def test_leaving_demo_mode_removes_only_made_up_data(app, client, report, alerts
     names = set(db.session.scalars(db.select(User.username)))
     assert names == {"mukesh"}
     assert "web-02" in set(db.session.scalars(db.select(Server.name)))
+
+
+def blocklist(client):
+    headers = {"Authorization": "Bearer key-web-01"}
+    return client.get("/api/v1/blocklist", headers=headers).text.split()
+
+
+def test_attackers_are_blocked_for_a_day(client, report, alerts):
+    report(*["deploy"] * 4)
+    assert blocklist(client) == []
+    report("deploy")
+    assert blocklist(client) == ["203.0.113.5"]
+    assert alerts[0]["blocked"]
+    rule = db.session.scalar(db.select(IpRule))
+    assert timedelta(hours=23) < rule.expires - utcnow() <= timedelta(hours=24)
+    rule.expires = utcnow() - timedelta(seconds=1)
+    db.session.commit()
+    assert blocklist(client) == []
+
+
+def test_known_addresses_are_not_blocked_automatically(client, report, alerts):
+    report("deploy", kind="accepted", minutes_ago=60)
+    report(*["deploy"] * 6)
+    assert len(alerts) == 1 and not alerts[0]["blocked"]
+    assert blocklist(client) == []
+
+
+def test_a_break_in_is_blocked(client, report, alerts):
+    report(*["deploy"] * 6)
+    report("deploy", kind="accepted")
+    assert blocklist(client) == ["203.0.113.5"]
+
+
+def test_automatic_blocking_can_be_turned_off(app, client, report, alerts):
+    app.config["AUTO_BLOCK_HOURS"] = 0
+    report(*["deploy"] * 6)
+    assert blocklist(client) == []
+
+
+def test_silent_server_is_reported_once(app, report, alerts, messages):
+    report("deploy")
+    monitor.check(app)
+    assert messages == []
+    server = db.session.scalar(db.select(Server).where(Server.name == "web-01"))
+    server.last_seen = utcnow() - timedelta(minutes=6)
+    db.session.commit()
+    monitor.check(app)
+    monitor.check(app)
+    assert messages == ["[WARNING] web-01 stopped reporting"]
+    report("deploy")
+    assert messages[1:] == ["web-01 is reporting again"]
+
+
+def test_old_tables_get_new_columns(tmp_path):
+    path = tmp_path / "old.db"
+    with sqlite3.connect(path) as old:
+        old.execute(
+            "CREATE TABLE sentinel_ip_rules (id INTEGER PRIMARY KEY, ip VARCHAR(45),"
+            " action VARCHAR(10), created DATETIME)"
+        )
+        old.execute("INSERT INTO sentinel_ip_rules (ip, action) VALUES ('8.8.8.8', 'block')")
+    upgraded = create_app(
+        {"SECRET_KEY": "t" * 32, "TESTING": True,
+         "SQLALCHEMY_DATABASE_URI": f"sqlite:///{path}"}
+    )
+    with upgraded.app_context():
+        assert db.session.scalar(db.select(IpRule)).expires is None

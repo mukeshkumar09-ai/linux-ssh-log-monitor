@@ -49,6 +49,15 @@ def alerts(monkeypatch):
 
 
 @pytest.fixture
+def messages(monkeypatch):
+    sent = []
+    monkeypatch.setattr(
+        notify, "send_text", lambda app, subject, text: sent.append(subject)
+    )
+    return sent
+
+
+@pytest.fixture
 def client(app):
     return app.test_client()
 

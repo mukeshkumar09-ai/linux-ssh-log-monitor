@@ -31,7 +31,7 @@
       <dt>Servers</dt><dd>{{ details.servers | join(", ") }}</dd>
       <dt>First seen</dt><dd>{{ incident.first_seen.strftime("%d %b %Y, %H:%M:%S") }} UTC</dd>
       <dt>Last seen</dt><dd>{{ incident.last_seen.strftime("%d %b %Y, %H:%M:%S") }} UTC</dd>
-      <dt>Status</dt><dd>{{ incident.status | capitalize }}{% if rule %}, on the {{ rule }}list{% endif %}</dd>
+      <dt>Status</dt><dd>{{ incident.status | capitalize }}{% if rule %}, on the {{ rule }}list{% if rule_expires %} until {{ rule_expires.strftime("%d %b, %H:%M") }} UTC{% endif %}{% endif %}</dd>
     </dl>
   </section>
 </div>

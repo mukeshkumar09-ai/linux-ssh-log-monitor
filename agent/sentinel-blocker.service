@@ -1,0 +1,22 @@
+[Unit]
+Description=SSH Sentinel blocker
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+# The same file as the agent. SENTINEL_NEVER_BLOCK lists your own addresses.
+EnvironmentFile=/etc/sentinel-agent.env
+ExecStart=/usr/bin/python3 /opt/sentinel/sentinel_blocker.py
+ExecStopPost=/usr/bin/python3 /opt/sentinel/sentinel_blocker.py --clear
+Restart=on-failure
+RestartSec=30
+DynamicUser=yes
+# Allowed to change the firewall, and nothing else
+AmbientCapabilities=CAP_NET_ADMIN
+CapabilityBoundingSet=CAP_NET_ADMIN
+ProtectSystem=strict
+ProtectHome=yes
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=multi-user.target
