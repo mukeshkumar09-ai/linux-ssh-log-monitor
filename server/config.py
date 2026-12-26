@@ -1,10 +1,16 @@
 """Settings come from environment variables. Nothing secret lives in the code."""
 
 import os
+from urllib.parse import quote
 
 
-def database_url(url):
-    """Pick the psycopg 3 driver, whatever form the host's URL takes."""
+def database_url(url, password=""):
+    """Pick the psycopg 3 driver, whatever form the host's URL takes.
+
+    Supabase shows its address with [YOUR-PASSWORD] in it. The real password can
+    be set on its own, and any symbols in it are made safe here.
+    """
+    url = url.strip().replace("[YOUR-PASSWORD]", quote(password, safe=""))
     for prefix in ("postgres://", "postgresql://"):
         if url.startswith(prefix):
             return "postgresql+psycopg://" + url[len(prefix):]
@@ -16,7 +22,8 @@ def load_config(overrides=None):
     config = {
         "SECRET_KEY": env.get("SECRET_KEY", ""),
         "SQLALCHEMY_DATABASE_URI": database_url(
-            env.get("DATABASE_URL") or "sqlite:///sentinel.db"
+            env.get("DATABASE_URL") or "sqlite:///sentinel.db",
+            env.get("DATABASE_PASSWORD", ""),
         ),
         "SQLALCHEMY_ENGINE_OPTIONS": {"pool_pre_ping": True},
         "MAX_CONTENT_LENGTH": 1024 * 1024,

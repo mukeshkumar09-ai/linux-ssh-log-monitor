@@ -4,6 +4,7 @@ import pytest
 
 import server as server_module
 from server import create_app, notify
+from server.config import database_url
 from server.extensions import db
 from server.models import Event, Incident
 
@@ -256,3 +257,10 @@ def test_other_database_users_see_nothing(app, report, alerts):
     seen = db.session.execute(db.text("SELECT count(*) FROM sentinel_events")).scalar()
     db.session.rollback()
     assert seen == 0
+
+
+def test_database_password_can_be_separate():
+    url = "postgresql://postgres.ref:[YOUR-PASSWORD]@host:5432/postgres"
+    assert database_url(url, "p@ss/word") == (
+        "postgresql+psycopg://postgres.ref:p%40ss%2Fword@host:5432/postgres"
+    )
