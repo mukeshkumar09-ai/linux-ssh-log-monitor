@@ -1,6 +1,7 @@
 from datetime import datetime, timezone
 
 import pytest
+from sqlalchemy import event
 
 import server as server_module
 from server import create_app, notify
@@ -264,3 +265,13 @@ def test_database_password_can_be_separate():
     assert database_url(url, "p@ss/word") == (
         "postgresql+psycopg://postgres.ref:p%40ss%2Fword@host:5432/postgres"
     )
+
+
+def test_demo_needs_few_queries(app, client):
+    if db.engine.dialect.name != "postgresql":
+        pytest.skip("Only PostgreSQL inserts rows in batches")
+    app.config["DEMO_MODE"] = True
+    queries = []
+    event.listen(db.engine, "before_cursor_execute", lambda *args: queries.append(1))
+    client.post("/demo")
+    assert len(queries) < 40

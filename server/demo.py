@@ -83,14 +83,14 @@ def top_up():
     servers = _servers()
 
     missing = 24 if latest is None else int((now - latest) / timedelta(hours=1))
+    batches = ([], [])
     for hour in range(min(missing, 23), 0, -1):
         ip = f"198.51.100.{random.randint(2, 250)}"
         start = now - timedelta(hours=hour)
-        events = [
+        random.choice(batches).extend(
             _event("failed", ip, random.choice(NAMES), start + timedelta(seconds=9 * i))
             for i in range(random.choice([1, 1, 2, 3, 6, 9]))
-        ]
-        record_events(random.choice(servers), events, alert=False)
+        )
 
     guesses = [
         _event("failed", "203.0.113.50", name, now - timedelta(minutes=6, seconds=-9 * i))
@@ -101,5 +101,5 @@ def top_up():
         for i in range(6)
     ]
     break_in.append(_event("accepted", "192.0.2.99", "deploy", now - timedelta(minutes=1)))
-    record_events(servers[1], guesses, alert=False)
-    record_events(servers[0], break_in, alert=False)
+    record_events(servers[1], batches[1] + guesses, alert=False)
+    record_events(servers[0], batches[0] + break_in, alert=False)

@@ -72,6 +72,7 @@ class Event(db.Model):
     time = db.Column(db.DateTime, index=True, nullable=False)
 
     server = db.relationship(Server)
+    incident = db.relationship(Incident)
 
 
 class IpRule(db.Model):

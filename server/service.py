@@ -1,6 +1,7 @@
 """Turns login events into incidents and decides when to send an alert."""
 
 import threading
+from collections import defaultdict
 from datetime import timedelta
 
 from flask import current_app
@@ -19,18 +20,47 @@ _lock = threading.Lock()
 
 
 def record_events(server, events, alert=True):
-    """Store new events and return how many were new."""
+    """Store new events and return how many were new.
+
+    Reads everything it needs in a few queries, then works in memory. The
+    database can be far from the server, so one query per event would be slow.
+    """
+    if not events:
+        with _lock:
+            server.last_seen = utcnow()
+            db.session.commit()
+        return 0
+
     with _lock:
-        ids = [e["event_id"] for e in events]
         known = set(
             db.session.scalars(
-                db.select(Event.event_id).where(Event.event_id.in_(ids))
+                db.select(Event.event_id).where(
+                    Event.event_id.in_([e["event_id"] for e in events])
+                )
             )
         )
         allowed = set(
             db.session.scalars(db.select(IpRule.ip).where(IpRule.action == "allow"))
         )
-        touched = {}
+        ips = {e["ip"] for e in events}
+        start = min(e["time"] for e in events)
+        failures, incidents = defaultdict(list), defaultdict(list)
+        for past in db.session.scalars(
+            db.select(Event).where(
+                Event.ip.in_(ips),
+                Event.kind == "failed",
+                Event.time > start - timedelta(hours=24),
+            )
+        ):
+            failures[past.ip].append(past)
+        for past in db.session.scalars(
+            db.select(Incident).where(
+                Incident.ip.in_(ips), Incident.last_seen >= start - timedelta(days=30)
+            )
+        ):
+            incidents[past.ip].append(past)
+
+        touched = []
         stored = 0
         for data in sorted(events, key=lambda e: e["time"]):
             if data["event_id"] in known:
@@ -38,46 +68,32 @@ def record_events(server, events, alert=True):
             known.add(data["event_id"])
             event = Event(server_id=server.id, **data)
             db.session.add(event)
-            db.session.flush()
             stored += 1
+            if event.kind == "failed":
+                failures[event.ip].append(event)
             if event.ip not in allowed:
-                incident = _update_incident(event)
-                if incident:
-                    touched[incident.id] = incident
+                incident = _update_incident(
+                    event, failures[event.ip], incidents[event.ip]
+                )
+                if incident and incident not in touched:
+                    touched.append(incident)
         server.last_seen = utcnow()
-        alerts = [_claim_alert(i) for i in touched.values()]
+        db.session.flush()
+        claimed = [i for i in touched if _claim_alert(i)]
+        alerts = [alert_details(i) for i in claimed] if alert else []
         db.session.commit()
 
-    if alert:
-        for details in filter(None, alerts):
-            notify.send(current_app._get_current_object(), details)
+    for details in alerts:
+        notify.send(current_app._get_current_object(), details)
     return stored
 
 
-def _failures(ip, since, until):
-    return (
-        db.select(Event)
-        .where(
-            Event.ip == ip,
-            Event.kind == "failed",
-            Event.time > since,
-            Event.time <= until,
-        )
-    )
-
-
-def _update_incident(event):
+def _update_incident(event, failures, incidents):
+    """failures and incidents are the earlier ones from the same address."""
     now = event.time
-    incident = db.session.scalar(
-        db.select(Incident)
-        .where(Incident.ip == event.ip, Incident.last_seen >= now - QUIET_PERIOD)
-        .order_by(Incident.last_seen.desc())
-        .limit(1)
-    )
-
-    day = db.session.scalars(
-        _failures(event.ip, now - timedelta(hours=24), now)
-    ).all()
+    active = [i for i in incidents if i.last_seen >= now - QUIET_PERIOD]
+    incident = max(active, key=lambda i: i.last_seen, default=None)
+    day = [e for e in failures if now - timedelta(hours=24) < e.time <= now]
     recent = [e for e in day if e.time > now - timedelta(minutes=WINDOW_MINUTES)]
 
     if event.kind == "accepted":
@@ -99,37 +115,35 @@ def _update_incident(event):
             alerted_level="",
         )
         db.session.add(incident)
-        db.session.flush()
+        incidents.append(incident)
 
-    event.incident_id = incident.id
+    event.incident = incident
     if event.kind == "failed":
         incident.failures += 1
     incident.last_seen = max(incident.last_seen, now)
 
-    past = db.session.scalar(
-        db.select(db.func.count(Incident.id)).where(
-            Incident.ip == event.ip,
-            Incident.id != incident.id,
-            Incident.level.in_(["HIGH", "CRITICAL"]),
-            Incident.last_seen >= now - timedelta(days=30),
-        )
-    )
+    past = [
+        i
+        for i in incidents
+        if i is not incident
+        and i.level in ("HIGH", "CRITICAL")
+        and i.last_seen >= now - timedelta(days=30)
+    ]
     score, level, reasons = assess(
         Activity(
             recent_failures=len(recent),
             day_failures=len(day),
             usernames=frozenset(e.username for e in day),
             servers=len({e.server_id for e in day}),
-            past_incidents=past,
+            past_incidents=len(past),
             login_after_failures=event.kind == "accepted",
         )
     )
     # An incident keeps the highest risk it reached.
     if score >= incident.score:
         incident.score, incident.level, incident.reasons = score, level, reasons
-        if LEVELS.index(level) >= LEVELS.index("HIGH"):
-            if LEVELS.index(level) > _rank(incident.alerted_level):
-                incident.status = "open"
+        if level in ("HIGH", "CRITICAL") and _rank(level) > _rank(incident.alerted_level):
+            incident.status = "open"
     return incident
 
 
@@ -138,13 +152,13 @@ def _rank(level):
 
 
 def _claim_alert(incident):
-    """Alert once at HIGH and once more if it becomes CRITICAL."""
+    """True once at HIGH and once more if it becomes CRITICAL."""
     if incident.level not in ("HIGH", "CRITICAL"):
-        return None
+        return False
     if _rank(incident.level) <= _rank(incident.alerted_level):
-        return None
+        return False
     incident.alerted_level = incident.level
-    return alert_details(incident)
+    return True
 
 
 def alert_details(incident):
