@@ -1,0 +1,19 @@
+[Unit]
+Description=SSH Sentinel agent
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+# /etc/sentinel-agent.env holds SENTINEL_URL and SENTINEL_KEY
+EnvironmentFile=/etc/sentinel-agent.env
+ExecStart=/usr/bin/python3 /opt/sentinel/sentinel_agent.py
+Restart=on-failure
+RestartSec=30
+DynamicUser=yes
+SupplementaryGroups=adm
+ProtectSystem=strict
+ProtectHome=yes
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=multi-user.target

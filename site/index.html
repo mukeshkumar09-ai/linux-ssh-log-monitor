@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SSH Sentinel</title>
+  <meta name="description" content="Spots password-guessing attacks on Linux servers, scores the risk and emails you the details.">
+  <link rel="stylesheet" href="site.css">
+</head>
+<body>
+  <header class="hero">
+    <nav>
+      <strong>SSH Sentinel</strong>
+      <span><a href="https://github.com/mukeshkumar09-ai/linux-ssh-log-monitor">Source code</a> <a href="/login">Log in</a></span>
+    </nav>
+    <div class="intro">
+      <h1>Know when someone is trying to break into your servers</h1>
+      <p>SSH Sentinel watches login attempts on all your Linux servers, works out which ones are attacks and emails you the details.</p>
+      <a class="button" href="/login">Log in to the dashboard</a>
+    </div>
+    <img src="dashboard.png" width="1280" height="760" alt="Dashboard with open high-risk incidents, failed logins by hour and a list of attacking addresses">
+    <p class="note">Screenshot with example data.</p>
+  </header>
+
+  <main>
+    <section class="alert">
+      <div>
+        <h2>One email per attack, with everything you need</h2>
+        <p>You get the address, the usernames it tried, which servers it hit and why it was flagged. A second email comes only if the attack becomes critical.</p>
+      </div>
+      <pre>Risk level:       CRITICAL (100/100)
+IP address:       192.0.2.99
+Usernames tried:  deploy
+Failed logins:    6
+Servers:          web-01
+
+Why it was flagged:
+- Logged in successfully after
+  repeated failures
+- 6 failed logins in 10 minutes</pre>
+    </section>
+
+    <section>
+      <h2>How the risk is scored</h2>
+      <dl>
+        <div><dt>One wrong password</dt><dd>Low. People make typos.</dd></div>
+        <div><dt>Five in 10 minutes</dt><dd>High. You get an email.</dd></div>
+        <div><dt>Many usernames, admin accounts or several servers</dt><dd>Raises the score, up to critical.</dd></div>
+        <div><dt>A login that works after repeated failures</dt><dd>Always critical. Someone may be inside.</dd></div>
+      </dl>
+    </section>
+
+    <section>
+      <h2>How it works</h2>
+      <ol>
+        <li><strong>Agent</strong> A small Python script on each server reads the SSH log. If the network drops, it keeps events and sends them later.</li>
+        <li><strong>Backend</strong> A Flask API groups events into incidents, scores them and stores them in PostgreSQL.</li>
+        <li><strong>Alerts and dashboard</strong> Email and Slack alerts go out, and the dashboard updates every 5 seconds.</li>
+      </ol>
+    </section>
+  </main>
+  <footer>Built by Mukesh Kumar Allari</footer>
+</body>
+</html>

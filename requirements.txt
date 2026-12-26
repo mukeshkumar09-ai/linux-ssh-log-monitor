@@ -1,8 +1,8 @@
-flask
-flask_sqlalchemy
-psycopg2-binary
-gunicorn
-requests
-flask-login
-werkzeug
-flask-mail
+Flask>=3.0,<4
+Flask-Login>=0.6.3,<1
+Flask-SQLAlchemy>=3.1,<4
+Flask-WTF>=1.2,<2
+SQLAlchemy>=2.0,<3
+psycopg[binary]>=3.2,<4
+geoip2>=4.8,<6
+gunicorn>=22

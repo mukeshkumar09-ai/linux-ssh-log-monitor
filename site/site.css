@@ -1,0 +1,34 @@
+* { box-sizing: border-box; }
+body { margin: 0; font: 18px/1.55 system-ui, sans-serif; color: #17191d; background: #fff; }
+nav, .intro, .hero img, .note, main, footer { width: min(1120px, 100% - 40px); margin-inline: auto; }
+.hero { background: #7d0f0a; color: #fff; overflow: hidden; padding-bottom: 32px; }
+nav { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 24px; padding: 18px 0; }
+nav a { color: #fff; margin-left: 18px; }
+nav a:first-child { margin-left: 0; }
+.intro { padding: 56px 0 44px; }
+h1 { font-size: clamp(36px, 6vw, 64px); line-height: 1.06; letter-spacing: -0.02em; margin: 0; max-width: 17ch; text-wrap: balance; }
+.intro p { font-size: 21px; max-width: 58ch; margin: 22px 0 28px; }
+.button { display: inline-block; background: #fff; color: #7d0f0a; font-weight: 700; text-decoration: none; padding: 13px 22px; border-radius: 6px; }
+.hero img { display: block; height: auto; border-radius: 8px; }
+.note { font-size: 15px; margin-top: 12px; }
+main { padding: 24px 0 40px; }
+section { padding: 52px 0; border-bottom: 1px solid #dddfe0; }
+section:last-child { border: 0; }
+h2 { font-size: 32px; line-height: 1.15; letter-spacing: -0.01em; margin: 0 0 18px; }
+.alert { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 48px; align-items: center; }
+.alert p { margin: 0; }
+pre { margin: 0; background: #f4f4f1; padding: 24px; border-radius: 8px; font-size: 15px; line-height: 1.6; overflow-x: auto; }
+dl { margin: 0; }
+dl div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; padding: 14px 0; border-top: 1px solid #dddfe0; }
+dt { font-weight: 700; }
+dd { margin: 0; }
+ol { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 36px; }
+li strong { display: block; font-size: 21px; margin-bottom: 6px; }
+footer { padding: 24px 0 48px; color: #5b616b; }
+:focus-visible { outline: 3px solid #e0a100; outline-offset: 3px; }
+@media (max-width: 760px) {
+  .alert, ol { grid-template-columns: minmax(0, 1fr); gap: 24px; }
+  dl div { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  .intro { padding: 32px 0; }
+  section { padding: 36px 0; }
+}

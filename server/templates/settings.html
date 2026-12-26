@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block title %}Settings - SSH Sentinel{% endblock %}
+{% block content %}
+<p><a href="{{ url_for('web.index') }}">All incidents</a></p>
+<div class="heading"><h1>Settings</h1></div>
+{% for message in get_flashed_messages() %}<p class="message" role="status">{{ message }}</p>{% endfor %}
+{% if new_key %}
+<section class="panel">
+  <h2>Key for {{ new_name }}</h2>
+  <p>Copy it now. It will not be shown again.</p>
+  <code class="key">{{ new_key }}</code>
+  <p>On {{ new_name }}, download the project from GitHub, then run these in its folder:</p>
+  <pre class="email">sudo install -D agent/sentinel_agent.py /opt/sentinel/sentinel_agent.py
+sudo install -m 644 agent/sentinel-agent.service /etc/systemd/system/
+sudo install -m 600 /dev/null /etc/sentinel-agent.env
+sudo nano /etc/sentinel-agent.env</pre>
+  <p>Put these two lines in the file that opens, with your key in the second:</p>
+  <pre class="email">SENTINEL_URL={{ config.PUBLIC_URL }}
+SENTINEL_KEY=the key above</pre>
+  <p>Then start the agent:</p>
+  <pre class="email">sudo systemctl enable --now sentinel-agent</pre>
+  <p class="muted">Any earlier key for {{ new_name }} has stopped working.</p>
+</section>
+{% endif %}
+<div class="two">
+  <section class="panel">
+    <h2>Servers</h2>
+    {% if servers %}
+    <table>
+      <thead><tr><th>Name</th><th>Last report (UTC)</th></tr></thead>
+      <tbody>{% for server in servers %}<tr><td>{{ server.name }}</td><td>{{ server.last_seen.strftime("%d %b, %H:%M") if server.last_seen else "Never" }}</td></tr>{% endfor %}</tbody>
+    </table>
+    {% else %}<p>No servers yet. Add one to get its key.</p>{% endif %}
+    <form class="stack" method="post" action="{{ url_for('web.add_server') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label for="name">Server name</label>
+      <input id="name" name="name" maxlength="80" placeholder="web-01" required>
+      <span class="muted">Using an existing name replaces that server's key.</span>
+      <button>Create key</button>
+    </form>
+  </section>
+  <div>
+    <section class="panel">
+      <h2>Email alerts</h2>
+      <p>{% if email_ready %}Alerts go to {{ config.ALERT_TO }}.{% else %}Not set up yet.{% endif %}</p>
+      <form method="post" action="{{ url_for('web.test_email') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="quiet">Send a test email</button>
+      </form>
+    </section>
+    <section class="panel">
+      <h2>Change password</h2>
+      <form class="stack" method="post" action="{{ url_for('web.change_password') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <label for="current">Current password</label>
+        <input id="current" name="current" type="password" autocomplete="current-password" required>
+        <label for="new">New password, at least 12 characters</label>
+        <input id="new" name="new" type="password" autocomplete="new-password" minlength="12" required>
+        <button>Change password</button>
+      </form>
+    </section>
+  </div>
+</div>
+{% endblock %}
