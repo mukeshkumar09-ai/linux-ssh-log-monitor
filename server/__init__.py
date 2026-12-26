@@ -28,6 +28,8 @@ def create_app(overrides=None):
     app.register_blueprint(web.bp)
     csrf.exempt(api.bp)
     register_commands(app)
+    for code in web.ERRORS:
+        app.register_error_handler(code, web.error_page)
 
     @login_manager.user_loader
     def load_user(user_id):

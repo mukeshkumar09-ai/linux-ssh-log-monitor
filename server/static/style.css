@@ -75,3 +75,5 @@ ul { margin: 0; padding-left: 20px; }
   #incidents td { min-width: 90px; }
 }
 table + .stack { margin-top: 20px; }
+.email { margin: 0; padding: 16px; background: var(--bg); border-radius: 6px; overflow-x: auto; font-size: 14px; line-height: 1.6; }
+.actions { align-items: center; }

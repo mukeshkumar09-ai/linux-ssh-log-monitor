@@ -223,3 +223,21 @@ def test_email_over_https(app, monkeypatch):
     assert url == "https://api.resend.com/emails"
     assert body["to"] == ["me@example.com"]
     assert headers == {"Authorization": "Bearer key"}
+
+
+def test_demo_attack_shows_the_alert(app, client, alerts):
+    app.config["DEMO_MODE"] = True
+    client.post("/demo")
+    response = client.post("/demo/attack")
+    page = client.get(response.location).text
+    assert "Risk level:" in page and "CRITICAL" in page
+    assert alerts == []
+
+
+def test_simulation_is_off_outside_the_demo(admin):
+    assert admin.post("/demo/attack").status_code == 404
+
+
+def test_error_pages(client, admin):
+    assert "Page not found" in admin.get("/incidents/999").text
+    assert client.get("/api/v1/nothing").status_code == 404

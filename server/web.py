@@ -37,6 +37,7 @@ def admin_required(view):
 
 LOGIN_LIMIT, LOGIN_WINDOW = 5, 300
 _login_failures = defaultdict(list)
+_simulations = []
 _DUMMY_HASH = generate_password_hash("not a real password")
 
 
@@ -75,6 +76,19 @@ def start_demo():
     demo.top_up()
     login_user(demo.viewer())
     return redirect(url_for("web.index"))
+
+
+@bp.post("/demo/attack")
+@login_required
+def simulate_attack():
+    if not current_app.config["DEMO_MODE"]:
+        abort(404)
+    now = time.monotonic()
+    _simulations[:] = [t for t in _simulations if now - t < 600]
+    if len(_simulations) >= 30:
+        abort(429)
+    _simulations.append(now)
+    return redirect(url_for("web.incident", incident_id=demo.simulate().id))
 
 
 @bp.post("/logout")
@@ -272,10 +286,15 @@ def incident(incident_id):
         .limit(200)
     ).all()
     rule = db.session.scalar(db.select(IpRule).where(IpRule.ip == item.ip))
+    details = alert_details(item)
+    email = None
+    if item.level in ("HIGH", "CRITICAL"):
+        email = notify.format_text(current_app.config, details)
     return render_template(
         "incident.html",
         incident=item,
-        details=alert_details(item),
+        details=details,
+        email=email,
         events=events,
         rule=rule.action if rule else None,
     )
@@ -332,3 +351,20 @@ def export():
         mimetype="text/csv",
         headers={"Content-Disposition": "attachment; filename=incidents.csv"},
     )
+
+
+ERRORS = {
+    400: ("That form has expired", "Go back, reload the page and try again."),
+    403: ("You can't open this page", "Demo visitors can look around but not change anything."),
+    404: ("Page not found", "The address may be wrong, or the incident may have been removed."),
+    429: ("Too many attempts", "Wait a few minutes and try again."),
+    500: ("Something went wrong", "The problem has been logged. Try again in a moment."),
+}
+
+
+def error_page(error):
+    code = getattr(error, "code", 500)
+    if request.path.startswith("/api/"):
+        return jsonify(error=ERRORS[code][0] if code != 401 else "Invalid key"), code
+    title, text = ERRORS[code]
+    return render_template("error.html", title=title, text=text), code

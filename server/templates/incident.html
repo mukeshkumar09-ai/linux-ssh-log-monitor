@@ -36,6 +36,14 @@
   </section>
 </div>
 
+{% if email %}
+<section class="panel">
+  <h2>Alert email</h2>
+  <p class="muted">{% if config.DEMO_MODE %}The demo shows this alert but does not send it.{% else %}What the alert says, with the latest details.{% endif %}</p>
+  <pre class="email">{{ email }}</pre>
+</section>
+{% endif %}
+
 <section class="panel">
   <h2>Timeline</h2>
   <div class="scroll">

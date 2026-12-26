@@ -9,7 +9,7 @@ from werkzeug.security import generate_password_hash
 
 from .api import issue_key
 from .extensions import db
-from .models import Event, Server, User, utcnow
+from .models import Event, Incident, Server, User, utcnow
 from .service import record_events
 
 NAMES = ["root", "admin", "test", "ubuntu", "oracle", "postgres"]
@@ -37,12 +37,25 @@ def _event(kind, ip, username, when):
     }
 
 
-def top_up():
-    """Fill in the last 24 hours, or just add a fresh attack to recent data."""
+def simulate():
+    """One new made-up attack, happening now. Returns its incident."""
+    ip = f"203.0.113.{random.randint(60, 250)}"
     now = utcnow()
-    latest = db.session.scalar(db.select(db.func.max(Event.time)))
-    if latest and now - latest < timedelta(minutes=15):
-        return
+    breaks_in = random.random() < 0.4
+    names = ["deploy"] * 6 if breaks_in else random.sample(NAMES, 6)
+    events = [
+        _event("failed", ip, name, now - timedelta(seconds=30 - 4 * i))
+        for i, name in enumerate(names)
+    ]
+    if breaks_in:
+        events.append(_event("accepted", ip, "deploy", now))
+    record_events(random.choice(_servers()), events, alert=False)
+    return db.session.scalar(
+        db.select(Incident).where(Incident.ip == ip).order_by(Incident.id.desc()).limit(1)
+    )
+
+
+def _servers():
     servers = []
     for name in ("web-01", "db-01"):
         server = db.session.scalar(db.select(Server).where(Server.name == name))
@@ -50,6 +63,24 @@ def top_up():
             issue_key(name)
             server = db.session.scalar(db.select(Server).where(Server.name == name))
         servers.append(server)
+    return servers
+
+
+def _forget_old_data(now):
+    cutoff = now - timedelta(days=2)
+    db.session.execute(db.delete(Event).where(Event.time < cutoff))
+    db.session.execute(db.delete(Incident).where(Incident.last_seen < cutoff))
+    db.session.commit()
+
+
+def top_up():
+    """Fill in the last 24 hours, or just add a fresh attack to recent data."""
+    now = utcnow()
+    latest = db.session.scalar(db.select(db.func.max(Event.time)))
+    if latest and now - latest < timedelta(minutes=15):
+        return
+    _forget_old_data(now)
+    servers = _servers()
 
     missing = 24 if latest is None else int((now - latest) / timedelta(hours=1))
     for hour in range(min(missing, 23), 0, -1):

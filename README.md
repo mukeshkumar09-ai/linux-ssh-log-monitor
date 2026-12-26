@@ -1,5 +1,7 @@
 # SSH Sentinel
 
+**Live demo: https://ssh-sentinel.onrender.com** (the first visit can take a minute while it wakes up)
+
 [![CI](https://github.com/mukeshkumar09-ai/linux-ssh-log-monitor/actions/workflows/ci.yml/badge.svg)](https://github.com/mukeshkumar09-ai/linux-ssh-log-monitor/actions/workflows/ci.yml)
 
 Watches SSH logins on all your Linux servers, works out which failures are attacks, and
@@ -17,7 +19,7 @@ emails you the attacker's address, the usernames tried and the reasons.
 - **Many servers.** The same attacker on several servers is one incident with a higher score.
 - **Live dashboard.** Search, filters, attack timeline, blocklist, trusted addresses and CSV export.
 - **Reliable agent.** Standard library only. It survives log rotation and keeps events while the network is down.
-- **Read-only demo.** Visitors can look around without an account.
+- **Live demo.** Visitors can look around and simulate an attack without an account.
 
 ## How it works
 

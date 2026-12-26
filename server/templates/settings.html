@@ -9,7 +9,17 @@
   <h2>Key for {{ new_name }}</h2>
   <p>Copy it now. It will not be shown again.</p>
   <code class="key">{{ new_key }}</code>
-  <p class="muted">Put it in SENTINEL_KEY on that server. Any earlier key for {{ new_name }} has stopped working.</p>
+  <p>On {{ new_name }}, download the project from GitHub, then run these in its folder:</p>
+  <pre class="email">sudo install -D agent/sentinel_agent.py /opt/sentinel/sentinel_agent.py
+sudo install -m 644 agent/sentinel-agent.service /etc/systemd/system/
+sudo install -m 600 /dev/null /etc/sentinel-agent.env
+sudo nano /etc/sentinel-agent.env</pre>
+  <p>Put these two lines in the file that opens, with your key in the second:</p>
+  <pre class="email">SENTINEL_URL={{ config.PUBLIC_URL }}
+SENTINEL_KEY=the key above</pre>
+  <p>Then start the agent:</p>
+  <pre class="email">sudo systemctl enable --now sentinel-agent</pre>
+  <p class="muted">Any earlier key for {{ new_name }} has stopped working.</p>
 </section>
 {% endif %}
 <div class="two">

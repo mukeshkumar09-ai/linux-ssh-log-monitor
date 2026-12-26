@@ -2,7 +2,15 @@
 {% block content %}
 <div class="heading">
   <h1>SSH attacks</h1>
-  <p id="updated" class="muted" role="status">Loading</p>
+  <div class="actions">
+    <p id="updated" class="muted" role="status">Loading</p>
+    {% if config.DEMO_MODE %}
+    <form method="post" action="{{ url_for('web.simulate_attack') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button>Simulate an attack</button>
+    </form>
+    {% endif %}
+  </div>
 </div>
 
 <section class="stats" aria-label="Summary">
