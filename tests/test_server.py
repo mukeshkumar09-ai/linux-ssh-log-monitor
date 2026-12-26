@@ -192,3 +192,34 @@ def test_new_password_works(admin):
     admin.post("/logout")
     login = {"username": "mukesh", "password": form["new"]}
     assert admin.post("/login", data=login).status_code == 302
+
+
+def test_home_page_is_public(client):
+    assert b"SSH Sentinel" in client.get("/").data
+    assert client.get("/site.css").status_code == 200
+
+
+def test_first_admin_comes_from_settings_once(tmp_path):
+    settings = {
+        "SECRET_KEY": "t" * 32,
+        "SQLALCHEMY_DATABASE_URI": f"sqlite:///{tmp_path}/first.db",
+        "WTF_CSRF_ENABLED": False,
+        "SESSION_COOKIE_SECURE": False,
+        "ADMIN_USERNAME": "owner",
+        "ADMIN_PASSWORD": "the first password",
+    }
+    create_app(settings)
+    second = create_app({**settings, "ADMIN_PASSWORD": "a different password"})
+    login = {"username": "owner", "password": "the first password"}
+    assert second.test_client().post("/login", data=login).status_code == 302
+
+
+def test_email_over_https(app, monkeypatch):
+    posts = []
+    monkeypatch.setattr(notify, "_post", lambda *args: posts.append(args))
+    config = dict(app.config, RESEND_API_KEY="key", ALERT_TO="me@example.com")
+    notify.send_test(config)
+    url, body, headers = posts[0]
+    assert url == "https://api.resend.com/emails"
+    assert body["to"] == ["me@example.com"]
+    assert headers == {"Authorization": "Bearer key"}

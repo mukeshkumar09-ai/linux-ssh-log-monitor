@@ -6,10 +6,11 @@ import time
 from collections import defaultdict
 from datetime import timedelta
 from functools import wraps
+from pathlib import Path
 
 from flask import (
     Blueprint, Response, abort, current_app, flash, jsonify, redirect, render_template,
-    request, url_for,
+    request, send_from_directory, url_for,
 )
 from flask_login import current_user, login_required, login_user, logout_user
 from werkzeug.security import check_password_hash, generate_password_hash
@@ -21,6 +22,7 @@ from .models import Event, Incident, IpRule, Server, User, utcnow
 from .service import alert_details
 
 bp = Blueprint("web", __name__)
+SITE = Path(__file__).resolve().parent.parent / "site"
 
 def admin_required(view):
     @wraps(view)
@@ -84,7 +86,12 @@ def logout():
 
 @bp.get("/")
 def home():
-    return redirect(url_for("web.index"))
+    return send_from_directory(SITE, "index.html")
+
+
+@bp.get("/<any('site.css', 'dashboard.png'):name>")
+def site_file(name):
+    return send_from_directory(SITE, name)
 
 
 @bp.get("/dashboard")
@@ -97,7 +104,11 @@ def index():
 @admin_required
 def settings():
     servers = db.session.scalars(db.select(Server).order_by(Server.name)).all()
-    return render_template("settings.html", servers=servers)
+    return render_template(
+        "settings.html",
+        servers=servers,
+        email_ready=notify.email_ready(current_app.config),
+    )
 
 
 @bp.post("/settings/password")
@@ -127,15 +138,21 @@ def add_server():
     # Shown in this response only, never stored or put in the session.
     key = issue_key(name)
     servers = db.session.scalars(db.select(Server).order_by(Server.name)).all()
-    return render_template("settings.html", servers=servers, new_key=key, new_name=name)
+    return render_template(
+        "settings.html",
+        servers=servers,
+        email_ready=notify.email_ready(current_app.config),
+        new_key=key,
+        new_name=name,
+    )
 
 
 @bp.post("/settings/test-email")
 @admin_required
 def test_email():
     config = current_app.config
-    if not (config["SMTP_HOST"] and config["ALERT_TO"]):
-        flash("Email is not set up. Add SMTP_HOST and ALERT_TO to the settings file.")
+    if not notify.email_ready(config):
+        flash("Email is not set up. Add ALERT_TO, and RESEND_API_KEY or SMTP_HOST.")
         return redirect(url_for("web.settings"))
     try:
         notify.send_test(config)

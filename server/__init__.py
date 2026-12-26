@@ -47,5 +47,24 @@ def create_app(overrides=None):
 
     with app.app_context():
         db.create_all()
+        _create_first_admin(app.config)
 
     return app
+
+
+def _create_first_admin(config):
+    """For hosts without a command line. Never changes an existing login."""
+    from werkzeug.security import generate_password_hash
+
+    from .models import User
+
+    name, password = config["ADMIN_USERNAME"], config["ADMIN_PASSWORD"]
+    if not (name and password):
+        return
+    if len(password) < 12:
+        raise RuntimeError("ADMIN_PASSWORD needs at least 12 characters.")
+    if db.session.scalar(db.select(User).where(User.username == name)) is None:
+        db.session.add(
+            User(username=name, password_hash=generate_password_hash(password))
+        )
+        db.session.commit()

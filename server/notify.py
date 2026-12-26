@@ -56,8 +56,14 @@ def format_text(config, alert):
     return "\n".join(lines)
 
 
+def email_ready(config):
+    return bool(
+        config["ALERT_TO"] and (config["RESEND_API_KEY"] or config["SMTP_HOST"])
+    )
+
+
 def send_email(config, alert):
-    if not (config["SMTP_HOST"] and config["ALERT_TO"]):
+    if not email_ready(config):
         return
     subject = (
         f"[{alert['level']}] SSH attack from {alert['ip']} "
@@ -71,6 +77,18 @@ def send_test(config):
 
 
 def _mail(config, subject, text):
+    if config["RESEND_API_KEY"]:
+        _post(
+            "https://api.resend.com/emails",
+            {
+                "from": config["ALERT_FROM"] or "SSH Sentinel <onboarding@resend.dev>",
+                "to": [config["ALERT_TO"]],
+                "subject": subject,
+                "text": text,
+            },
+            {"Authorization": f"Bearer {config['RESEND_API_KEY']}"},
+        )
+        return
     message = EmailMessage()
     message["Subject"] = subject
     message["From"] = config["ALERT_FROM"]
@@ -87,10 +105,18 @@ def _mail(config, subject, text):
 def send_webhook(config, alert):
     if not config["WEBHOOK_URL"]:
         return
-    body = json.dumps({"text": "SSH attack detected\n" + format_text(config, alert)})
+    text = "SSH attack detected\n" + format_text(config, alert)
+    _post(config["WEBHOOK_URL"], {"text": text})
+
+
+def _post(url, body, headers=None):
     request = urllib.request.Request(
-        config["WEBHOOK_URL"],
-        data=body.encode(),
-        headers={"Content-Type": "application/json"},
+        url,
+        data=json.dumps(body).encode(),
+        headers={
+            "Content-Type": "application/json",
+            "User-Agent": "ssh-sentinel/2",
+            **(headers or {}),
+        },
     )
     urllib.request.urlopen(request, timeout=15).close()

@@ -86,7 +86,21 @@ sudo systemctl enable --now sentinel-agent
 The agent reads `/var/log/auth.log`, as on Ubuntu and Debian. If your server logs only to
 the journal, install `rsyslog` first.
 
-To host the server and site on AWS, see [deploy/AWS.md](deploy/AWS.md).
+## Host it
+
+**On Render, for free:** [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/mukeshkumar09-ai/linux-ssh-log-monitor)
+
+`render.yaml` sets up the website and backend, with the read-only demo on. Render asks for:
+
+| Setting | Value |
+| --- | --- |
+| `ADMIN_PASSWORD` | Your login password, at least 12 characters |
+| `DATABASE_URL` | A PostgreSQL address, for example from neon.tech. Leave it empty to use a temporary database that resets on restart, which is fine for the demo. |
+| `RESEND_API_KEY`, `ALERT_TO` | For email alerts. Without your own domain, Resend only delivers to the address you signed up with. |
+
+The free plan sleeps after 15 quiet minutes, so the first visit then takes about a minute.
+
+**On your own Linux server,** such as EC2: see [deploy/SERVER.md](deploy/SERVER.md).
 
 ## Security
 

@@ -32,7 +32,7 @@
   <div>
     <section class="panel">
       <h2>Email alerts</h2>
-      <p>{% if config.SMTP_HOST and config.ALERT_TO %}Alerts go to {{ config.ALERT_TO }}.{% else %}Not set up yet.{% endif %}</p>
+      <p>{% if email_ready %}Alerts go to {{ config.ALERT_TO }}.{% else %}Not set up yet.{% endif %}</p>
       <form method="post" action="{{ url_for('web.test_email') }}">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <button class="quiet">Send a test email</button>

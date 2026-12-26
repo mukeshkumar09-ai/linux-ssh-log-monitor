@@ -4,6 +4,7 @@ WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 COPY server ./server
+COPY site ./site
 
 RUN useradd --system sentinel
 USER sentinel

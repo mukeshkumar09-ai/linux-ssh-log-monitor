@@ -1,16 +1,7 @@
-# Hosting on AWS
+# Hosting on your own server
 
-```mermaid
-flowchart LR
-    V[Visitor] --> A[Amplify: public site]
-    A -->|HTTPS| E[EC2: Caddy and Flask]
-    S[Your Linux servers: agent] -->|HTTPS| E
-    E --> D[(PostgreSQL)]
-    E --> M[Email]
-```
-
-Amplify's servers run Node.js, not Python. So Amplify hosts the public site and passes
-`/login`, `/dashboard` and the other app pages to the backend on EC2.
+Runs the website, backend, database and HTTPS on one Linux server. These steps use AWS EC2,
+but any server with Docker works.
 
 An EC2 server, its disk and its public address can cost money, depending on your account.
 Check the price in the console and set a budget alert under **Billing > Budgets** first.
@@ -23,7 +14,7 @@ Check the price in the console and set a budget alert under **Billing > Budgets*
 4. Point a host name at that IP. A free one from duckdns.org works, for example
    `my-sentinel.duckdns.org`. Caddy needs it to get an HTTPS certificate.
 
-## 2. Start the backend
+## 2. Start SSH Sentinel
 
 On the server, [install Docker](https://docs.docker.com/engine/install/ubuntu/), then:
 
@@ -42,7 +33,7 @@ Set these in `.env`:
 | `COOKIE_SECURE` | `1` |
 | `TRUST_PROXY` | `1` |
 | `SITE_ADDRESS` | Your host name, without `https://` |
-| `PUBLIC_URL` | Your Amplify address, once you have it |
+| `PUBLIC_URL` | Your host name, with `https://` |
 | `DEMO_MODE` | `1` for a public demo, `0` for real servers |
 
 ```bash
@@ -50,18 +41,7 @@ sudo docker compose --profile https up -d --build
 sudo docker compose exec web flask create-admin mukesh
 ```
 
-Open `https://YOUR-HOST/login` to check that it works.
-
-## 3. Host the site on Amplify
-
-1. In Amplify, choose **Create new app**, then GitHub, then this repository and branch.
-   It reads `amplify.yml` by itself.
-2. When it has deployed, open **Hosting > Rewrites and redirects > Manage redirects**.
-3. Paste in `amplify-rewrites.json`, with `YOUR-BACKEND-HOST` replaced by your host name.
-4. Put the Amplify address in `PUBLIC_URL` in `.env`, then run
-   `sudo docker compose --profile https up -d` again.
-
-Agents should use the backend address directly, not the Amplify one.
+Open `https://YOUR-HOST` to check that it works.
 
 ## Good to know
 

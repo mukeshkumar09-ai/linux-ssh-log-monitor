@@ -16,20 +16,25 @@ def load_config(overrides=None):
     config = {
         "SECRET_KEY": env.get("SECRET_KEY", ""),
         "SQLALCHEMY_DATABASE_URI": database_url(
-            env.get("DATABASE_URL", "sqlite:///sentinel.db")
+            env.get("DATABASE_URL") or "sqlite:///sentinel.db"
         ),
         "SQLALCHEMY_ENGINE_OPTIONS": {"pool_pre_ping": True},
         "MAX_CONTENT_LENGTH": 1024 * 1024,
         "SESSION_COOKIE_HTTPONLY": True,
         "SESSION_COOKIE_SAMESITE": "Lax",
         "SESSION_COOKIE_SECURE": env.get("COOKIE_SECURE", "1") == "1",
-        # Email alerts
+        # Creates this login at startup if it does not exist yet
+        "ADMIN_USERNAME": env.get("ADMIN_USERNAME", ""),
+        "ADMIN_PASSWORD": env.get("ADMIN_PASSWORD", ""),
+        # Email alerts over HTTPS, for hosts that block mail ports
+        "RESEND_API_KEY": env.get("RESEND_API_KEY", ""),
+        # Email alerts over SMTP
         "SMTP_HOST": env.get("SMTP_HOST", ""),
         "SMTP_PORT": int(env.get("SMTP_PORT", "587")),
         "SMTP_USER": env.get("SMTP_USER", ""),
         "SMTP_PASSWORD": env.get("SMTP_PASSWORD", ""),
         "SMTP_TLS": env.get("SMTP_TLS", "1") == "1",
-        "ALERT_FROM": env.get("ALERT_FROM", env.get("SMTP_USER", "")),
+        "ALERT_FROM": env.get("ALERT_FROM") or env.get("SMTP_USER", ""),
         "ALERT_TO": env.get("ALERT_TO", ""),
         # Slack-compatible webhook, optional
         "WEBHOOK_URL": env.get("WEBHOOK_URL", ""),
@@ -39,10 +44,11 @@ def load_config(overrides=None):
         "TRUST_PROXY": env.get("TRUST_PROXY", "0") == "1",
         # Shows a read-only demo with made-up data. Never set it on a real server.
         "DEMO_MODE": env.get("DEMO_MODE", "0") == "1",
-        # Behind Amplify the page and the server have different host names, so
-        # the Referer cannot match. The CSRF token itself is still required.
-        "WTF_CSRF_SSL_STRICT": False,
-        "PUBLIC_URL": env.get("PUBLIC_URL", "http://localhost:8000").rstrip("/"),
+        "PUBLIC_URL": (
+            env.get("PUBLIC_URL")
+            or env.get("RENDER_EXTERNAL_URL")
+            or "http://localhost:8000"
+        ).rstrip("/"),
     }
     config.update(overrides or {})
     if len(config["SECRET_KEY"]) < 32:
