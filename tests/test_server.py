@@ -260,7 +260,7 @@ def test_other_database_users_see_nothing(app, report, alerts):
 
 
 def test_database_password_can_be_separate():
-    url = "postgresql://postgres.ref:[YOUR-PASSWORD]@host:5432/postgres"
+    url = "postgresql://postgres.ref:[YOUR-DATABASE-PASSWORD]@host:5432/postgres"
     assert database_url(url, "p@ss/word") == (
         "postgresql+psycopg://postgres.ref:p%40ss%2Fword@host:5432/postgres"
     )

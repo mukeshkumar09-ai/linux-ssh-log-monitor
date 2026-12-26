@@ -7,10 +7,12 @@ from urllib.parse import quote
 def database_url(url, password=""):
     """Pick the psycopg 3 driver, whatever form the host's URL takes.
 
-    Supabase shows its address with [YOUR-PASSWORD] in it. The real password can
+    Supabase shows its address with [YOUR-DATABASE-PASSWORD] in it. The real password can
     be set on its own, and any symbols in it are made safe here.
     """
-    url = url.strip().replace("[YOUR-PASSWORD]", quote(password, safe=""))
+    url = url.strip()
+    for placeholder in ("[YOUR-DATABASE-PASSWORD]", "[YOUR-PASSWORD]"):
+        url = url.replace(placeholder, quote(password, safe=""))
     for prefix in ("postgres://", "postgresql://"):
         if url.startswith(prefix):
             return "postgresql+psycopg://" + url[len(prefix):]

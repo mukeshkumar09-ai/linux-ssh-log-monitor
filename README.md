@@ -98,7 +98,7 @@ the journal, install `rsyslog` first.
 | --- | --- |
 | `ADMIN_PASSWORD` | Your login password, at least 12 characters |
 | `DATABASE_URL` | A PostgreSQL address, for example from Supabase (use the **Session pooler** address) or Neon. Leave it empty to use a temporary database that resets on restart, which is fine for the demo. |
-| `DATABASE_PASSWORD` | Only if the address contains `[YOUR-PASSWORD]`, as Supabase shows it |
+| `DATABASE_PASSWORD` | Only if the address contains `[YOUR-DATABASE-PASSWORD]`, as Supabase shows it |
 | `RESEND_API_KEY`, `ALERT_TO` | For email alerts. Without your own domain, Resend only delivers to the address you signed up with. |
 
 The free plan sleeps after 15 quiet minutes, so the first visit then takes about a minute.
