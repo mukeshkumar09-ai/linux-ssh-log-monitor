@@ -2,6 +2,7 @@ from datetime import datetime, timezone
 
 import pytest
 
+import server as server_module
 from server import create_app, notify
 from server.extensions import db
 from server.models import Event, Incident
@@ -241,3 +242,17 @@ def test_simulation_is_off_outside_the_demo(admin):
 def test_error_pages(client, admin):
     assert "Page not found" in admin.get("/incidents/999").text
     assert client.get("/api/v1/nothing").status_code == 404
+
+
+def test_other_database_users_see_nothing(app, report, alerts):
+    if db.engine.dialect.name != "postgresql":
+        pytest.skip("PostgreSQL only")
+    server_module._lock_tables()
+    report("root")
+    db.session.execute(db.text("DROP ROLE IF EXISTS sentinel_outsider"))
+    db.session.execute(db.text("CREATE ROLE sentinel_outsider"))
+    db.session.execute(db.text("GRANT SELECT ON sentinel_events TO sentinel_outsider"))
+    db.session.execute(db.text("SET LOCAL ROLE sentinel_outsider"))
+    seen = db.session.execute(db.text("SELECT count(*) FROM sentinel_events")).scalar()
+    db.session.rollback()
+    assert seen == 0

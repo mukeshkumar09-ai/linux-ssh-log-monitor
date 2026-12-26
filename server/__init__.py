@@ -49,6 +49,7 @@ def create_app(overrides=None):
 
     with app.app_context():
         db.create_all()
+        _lock_tables()
         _create_first_admin(app.config)
 
     return app
@@ -70,3 +71,15 @@ def _create_first_admin(config):
             User(username=name, password_hash=generate_password_hash(password))
         )
         db.session.commit()
+
+
+def _lock_tables():
+    """Supabase can publish tables through its own API. With row security on and
+    no policies, only the owner, which is this app, can read them."""
+    if db.engine.dialect.name != "postgresql":
+        return
+    for table in db.metadata.sorted_tables:
+        db.session.execute(
+            db.text(f'ALTER TABLE "{table.name}" ENABLE ROW LEVEL SECURITY')
+        )
+    db.session.commit()
